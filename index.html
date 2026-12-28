@@ -18,29 +18,72 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Gloock&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Gloock&family=Reenie+Beanie&display=swap" rel="stylesheet" />
 
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <canvas class="dots" aria-hidden="true"></canvas>
+  <!-- Crayon textures, applied from styles.css with filter: url(#...).
+       Each one shakes the shape slightly (low-frequency noise), then knocks
+       waxy specks out of it (high-frequency noise, thresholded). -->
+  <svg class="filters" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <!-- For the long drawn line -->
+      <filter id="crayon" x="-20%" y="-2%" width="140%" height="104%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4" result="wobble" />
+        <feDisplacementMap in="SourceGraphic" in2="wobble" scale="3" xChannelSelector="R" yChannelSelector="G" result="rough" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="11" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.3" result="specks" />
+        <feComposite in="rough" in2="specks" operator="in" />
+      </filter>
+      <!-- Gentler shake for the small wavy link underlines -->
+      <filter id="crayon-fine" x="-2%" y="-40%" width="104%" height="180%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="7" result="wobble" />
+        <feDisplacementMap in="SourceGraphic" in2="wobble" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="rough" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="21" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.3" result="specks" />
+        <feComposite in="rough" in2="specks" operator="in" />
+      </filter>
+    </defs>
+  </svg>
+
   <main class="page">
+    <section class="hero">
+    <div class="hero__title">
     <h1 class="headline">
       <span class="headline__avatar">
         <img class="is-top" src="images/pp copy.png" alt="Jackie" />
         <img alt="" aria-hidden="true" />
       </span>
-      Jackie Sabillón is a designer of fun and lovable
-      <button class="headline__heart" type="button" aria-label="Love" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
+      Jackie Sabillón is a designer of&nbsp;fun and lovable
+      <button class="headline__heart" type="button" aria-label="Switch icon">
+        <!-- Heart, star, then the favicon's smiley: script.js shows one at a time -->
+        <svg class="is-shown" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+        </svg>
+        <svg class="headline__star" viewBox="0 0 24 24" aria-hidden="true">
+          <!-- Drawn slightly smaller; its thick round-joined outline restores the size -->
+          <path transform="translate(1.8 1.8) scale(0.85)" d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
+        </svg>
+        <svg class="headline__smiley" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="11.5" />
+          <ellipse class="headline__smiley-face" cx="8.7" cy="9.4" rx="1.05" ry="1.75" />
+          <ellipse class="headline__smiley-face" cx="15.3" cy="9.4" rx="1.05" ry="1.75" />
+          <path class="headline__smiley-smile" d="M5.6 12.6 C6.6 20.4 17.4 20.4 18.4 12.6" />
         </svg>
       </button>
       software.
     </h1>
+    </div>
+    </section>
 
-    <div class="description">
+    <!-- Hand-drawn line from under the headline down to the about text.
+         script.js sizes it and builds the path to fit the current layout. -->
+    <svg class="guide" aria-hidden="true"><path pathLength="1" /></svg>
+
+    <div class="description" id="about">
+      <div class="description__text">
       <p>Based in New York City, currently building mobile agentic experiences at <a href="https://slack.design/" target="_blank" rel="noopener">Slack</a>.</p>
       <p>
         I turn complex problems into beautiful and tasteful solutions. I believe
@@ -48,26 +91,113 @@
         and shipping products that feel effortless, even when the systems behind
         them aren’t.
       </p>
+      </div>
     </div>
   </main>
 
-  <nav class="dock" aria-label="Contact links">
-    <a
-      class="dock__link"
-      href="https://www.linkedin.com/in/jnsabillon/"
-      target="_blank"
-      rel="noopener"
-    >LinkedIn</a>
-    <button
-      class="dock__link"
-      type="button"
-      id="copy-email"
-      data-email="jackiensabillon@gmail.com"
-      aria-label="Copy email address"
-    >Email</button>
+  <!-- Floating dock: the four links as icons in a glass pill, like the
+       heart button in the headline -->
+  <nav class="dock" aria-label="Links">
+    <!-- Pops up above the dock when the email address is copied -->
+    <p class="dock__note" id="dock-note" role="status" aria-live="polite"></p>
+    <a class="dock__item" href="https://www.linkedin.com/in/jnsabillon/" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" /></svg>
+    </a>
+    <a class="dock__item" href="https://github.com/jnsabillon" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" /></svg>
+    </a>
+    <button class="dock__item" type="button" id="copy-email" data-email="jackiensabillon@gmail.com" aria-label="Copy email address" title="Copy email">
+      <svg class="dock__line" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3" /><path d="M3.5 7 L12 13 L20.5 7" /></svg>
+    </button>
+    <button class="dock__item" type="button" id="open-resume" aria-haspopup="dialog" aria-label="Resume" title="Resume">
+      <svg class="dock__line" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2.5 H7 a2 2 0 0 0 -2 2 v15 a2 2 0 0 0 2 2 h10 a2 2 0 0 0 2 -2 V8 Z" /><path d="M13.5 2.5 V8 H19" /><path d="M8.5 13 h7 M8.5 17 h7" /></svg>
+    </button>
   </nav>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <!-- Resume: a centered modal on desktop, a bottom sheet on phones -->
+  <dialog class="resume" id="resume" aria-label="Resume">
+    <div class="resume__bar">
+      <span class="resume__handle" aria-hidden="true"></span>
+      <button class="resume__close" type="button" aria-label="Close resume">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6 L18 18 M18 6 L6 18" />
+        </svg>
+      </button>
+    </div>
+    <div class="resume__scroll">
+      <!-- Each entry is a two-column row: dates on the left, the company (or
+           school) and a short description on the right -->
+      <article class="cv">
+        <section aria-labelledby="cv-experience">
+          <h3 class="cv__heading" id="cv-experience">Experience.</h3>
+
+          <div class="cv__job">
+            <p class="cv__meta">2023 – Current</p>
+            <div class="cv__body">
+              <p class="cv__title">Slack</p>
+              <ul>
+                <li>Currently leading mobile Slack Code</li>
+                <li>Previously led the Activity tab and mobile growth and education</li>
+              </ul>
+            </div>
+          </div>
+          <div class="cv__job">
+            <p class="cv__meta">2021 – 2022</p>
+            <div class="cv__body">
+              <p class="cv__title">MIT Media Lab</p>
+              <p>FE engineering, design, and data visualization for a database of fictional brain-computer interfaces.</p>
+            </div>
+          </div>
+          <div class="cv__job">
+            <p class="cv__meta">2020 – 2021</p>
+            <div class="cv__body">
+              <p class="cv__title">Click Therapeutics</p>
+              <p>0 to 1 healthtech for smoking cessation and depression management.</p>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="cv-internships">
+          <h3 class="cv__heading" id="cv-internships">Internships.</h3>
+
+          <div class="cv__job">
+            <p class="cv__meta">2022</p>
+            <div class="cv__body">
+              <p class="cv__title">Slack</p>
+              <p>Cross-platform onboarding, education, and channel discoverability</p>
+            </div>
+          </div>
+          <div class="cv__job">
+            <p class="cv__meta">2019</p>
+            <div class="cv__body">
+              <p class="cv__title">Google</p>
+              <p>Mobile tools and plagiarism detection for Google Classroom</p>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="cv-education">
+          <h3 class="cv__heading" id="cv-education">Education.</h3>
+
+          <div class="cv__job">
+            <p class="cv__meta">2023</p>
+            <div class="cv__body">
+              <p class="cv__title">New York University (NYU)</p>
+              <p>MA Integrated Design &amp; Media</p>
+            </div>
+          </div>
+          <div class="cv__job">
+            <p class="cv__meta">2019</p>
+            <div class="cv__body">
+              <p class="cv__title">Savannah College of Art and Design (SCAD)</p>
+              <p>BFA Interactive Design</p>
+            </div>
+          </div>
+        </section>
+      </article>
+    </div>
+  </dialog>
+
   <script src="script.js" defer></script>
 </body>
 </html>

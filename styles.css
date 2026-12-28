@@ -1,6 +1,24 @@
+/* Registered as colours so the two can cross-fade when the scheme inverts */
+@property --bg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f7f3f0;
+}
+
+@property --ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #dc332a;
+}
+
 :root {
-  --bg: #f7f3f0;
-  --red: #dc332a;
+  --bg: #f7f3f0; /* page background: off-white */
+  --ink: #dc332a; /* text and line colour: red */
+  --red: #dc332a; /* fixed red: never inverts (heart, resume) */
+  --paper: #f7f3f0; /* fixed off-white: never inverts (resume) */
+  transition:
+    --bg 0.6s ease,
+    --ink 0.6s ease;
   --heart-bg: #f3e6e1;
   --heart: #ceb6b5;
 }
@@ -11,6 +29,18 @@
   box-sizing: border-box;
 }
 
+/* Inverted scheme, switched on by script.js once the about section is reached */
+:root.is-inverted {
+  --bg: #dc332a;
+  --ink: #f7f3f0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }
@@ -18,36 +48,85 @@ html {
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--red);
+  color: var(--ink);
   -webkit-font-smoothing: antialiased;
-}
-
-.dots {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
 }
 
 .page {
   position: relative;
+  padding: 0 6vw;
+}
+
+/* Headline fills the first screen; the description gets the second */
+.hero,
+.description {
   min-height: 100vh;
-  padding: 0 10.75vw;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: clamp(2rem, 7vw, 6.5rem);
 }
 
 .headline {
   margin: 0;
-  max-width: 17em;
+  text-align: center;
   font-family: "Gloock", serif;
   font-weight: 400;
-  font-size: clamp(2.25rem, 5.3vw, 5.5rem);
+  font-size: clamp(2.25rem, 6.5vw, 7rem);
   line-height: 1.2;
   letter-spacing: -0.01em;
+}
+
+/* Line running from under the headline to the about text. Its position,
+   height and path come from script.js; it stays hidden until then. */
+/* Keeps the filter definitions out of the layout */
+.filters {
+  position: absolute;
+}
+
+.guide {
+  position: absolute;
+  left: 50%;
+  width: 60px;
+  margin-left: -30px;
+  overflow: visible;
+  color: var(--ink);
+  pointer-events: none;
+  /* Crayon texture (defined at the top of index.html). The strip is kept
+     narrow so the texture is cheap to draw. */
+  filter: url(#crayon);
+}
+
+.guide path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* pathLength="1" in the markup makes one dash span the whole stroke */
+  stroke-dasharray: 1;
+  /* Drawn from top to bottom when the page loads */
+  animation: guide-draw 2s cubic-bezier(0.65, 0, 0.35, 1) 0.7s both;
+}
+
+@keyframes guide-draw {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide path {
+    animation: none;
+  }
 }
 
 .headline__avatar {
@@ -73,6 +152,29 @@ body {
   object-fit: cover;
   opacity: 0;
   transition: opacity 0.4s ease;
+}
+
+/* Small pop each time the photo changes (script.js re-adds the class) */
+.headline__avatar.is-popping {
+  animation: avatar-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes avatar-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .headline__avatar.is-popping {
+    animation: none;
+  }
 }
 
 /* Incoming photo fades in over the outgoing one, which stays put underneath */
@@ -107,7 +209,9 @@ body {
     inset 0 0 0 1px rgba(255, 255, 255, 0.35),
     inset 0 1px 1px rgba(255, 255, 255, 0.6),
     0 0.14em 0.35em rgba(70, 50, 40, 0.14);
-  vertical-align: 0.17em;
+  position: relative;
+  /* Same drop as the avatar, so both circles sit centred on the text */
+  vertical-align: -0.05em;
   padding: 0;
   border: 0;
   font: inherit;
@@ -117,27 +221,64 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Three icons share the button's centre; only .is-shown is visible, and the
+   swap is a small pop */
 .headline__heart svg {
+  position: absolute;
   width: 48%;
   height: 48%;
-  fill: var(--heart);
-  transition: fill 0.2s ease;
+  fill: var(--red);
+  opacity: 0;
+  transform: scale(0.4) rotate(-25deg);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
 }
 
-/* Hover only where a real hover exists; on touch the heart is tapped on/off */
-@media (hover: hover) {
-  .headline__heart:hover svg {
-    fill: var(--red);
+.headline__heart svg.is-shown {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.2s ease 0.08s,
+    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.08s;
+}
+
+/* Star: a thick outline with round joins softens every point */
+.headline__star path {
+  stroke: var(--red);
+  stroke-width: 3.2;
+  stroke-linejoin: round;
+}
+
+/* Smiley: a red disc with the face in the page's off-white, like the favicon */
+.headline__heart svg.headline__smiley {
+  width: 54%;
+  height: 54%;
+}
+
+.headline__smiley-face {
+  fill: var(--paper);
+}
+
+.headline__smiley-smile {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .headline__heart svg,
+  .headline__heart svg.is-shown {
+    transform: none;
+    transition: opacity 0.2s ease;
   }
 }
 
-.headline__heart.is-active svg {
-  fill: var(--red);
-}
-
+/* About: one text column, centred on the page */
 .description {
-  margin-left: 32.5vw;
-  max-width: 46vw;
+  margin: 0 auto;
+  max-width: 34rem;
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   font-weight: 400;
   font-size: 16px;
@@ -149,65 +290,95 @@ body {
   margin: 0 0 1.6em;
 }
 
-/* Bold pink text links that turn red and loosen up on hover */
-.description a,
-.dock__link {
-  color: var(--heart);
+/* Text links with a hand-drawn wavy underline that ripples on hover.
+   The underline is a strip in the text colour, cut to a wave by a mask, so it
+   follows colour changes. The wave is one 16px tile repeated sideways; sliding
+   it by exactly one tile loops seamlessly. */
+.description a {
+  position: relative;
+  color: var(--ink);
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
-  transition:
-    letter-spacing 0.5s cubic-bezier(0.33, 1, 0.68, 1),
-    color 0.3s ease;
 }
 
-.description a:hover,
-.description a:focus-visible,
-.dock__link:hover,
-.dock__link:focus-visible {
-  color: var(--red);
-  letter-spacing: 0.12em;
+.description a::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -5px;
+  left: 0;
+  height: 6px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6' viewBox='0 0 16 6'%3E%3Cpath d='M0 3 Q4 0 8 3 T16 3' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+    repeat-x 0 0 / 16px 6px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6' viewBox='0 0 16 6'%3E%3Cpath d='M0 3 Q4 0 8 3 T16 3' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+    repeat-x 0 0 / 16px 6px;
+  /* Crayon texture; it stays put while the wave slides under it on hover */
+  filter: url(#crayon-fine);
+  pointer-events: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .description a,
-  .dock__link {
-    transition: color 0.2s ease;
+.description a:hover::after,
+.description a:focus-visible::after {
+  animation: link-wiggle 0.45s linear infinite;
+}
+
+@keyframes link-wiggle {
+  to {
+    -webkit-mask-position: -16px 0;
+    mask-position: -16px 0;
   }
 }
 
-.description p:last-child {
+@media (prefers-reduced-motion: reduce) {
+  .description a:hover::after,
+  .description a:focus-visible::after {
+    animation: none;
+  }
+}
+
+.description p:last-of-type {
   margin-bottom: 0;
 }
 
+/* Scroll reveal: paragraphs stay hidden until scrolled into view.
+   Scoped to .js so the text is still readable if the script never runs. */
+.js .description__text > * {
+  opacity: 0;
+  transform: translateY(1.5rem);
+  transition:
+    opacity 0.6s ease-out,
+    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.js .description__text > .is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.js .description__text > :nth-child(2) {
+  transition-delay: 0.12s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js .description__text > * {
+    transform: none;
+    transition: opacity 0.3s ease;
+    transition-delay: 0s;
+  }
+}
+
+/* Floating dock: four icon buttons in a glass pill pinned to the bottom of
+   the window, in the same liquid glass as the heart button */
 .dock {
   position: fixed;
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
   left: 50%;
-  bottom: 2rem;
-  z-index: 2;
+  z-index: 10;
   display: flex;
-  gap: 2rem;
-  transform: translateX(-50%);
-}
-
-.dock__link {
-  padding: 0.5rem 0;
-  border: 0;
-  background: none;
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  font-size: 16px;
-  text-transform: uppercase;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 5rem;
-  z-index: 3;
-  padding: 0.9rem 1.5rem;
+  gap: 0.25rem;
+  padding: 0.375rem;
   border-radius: 999px;
   background: linear-gradient(
     145deg,
@@ -219,49 +390,345 @@ body {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.35),
     inset 0 1px 1px rgba(255, 255, 255, 0.6),
-    0 0.5rem 1.25rem rgba(70, 50, 40, 0.14);
-  color: var(--red);
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  font-size: 16px;
+    0 0.3rem 0.9rem rgba(70, 50, 40, 0.18);
+  transform: translateX(-50%);
+  animation: dock-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.9s both;
+}
+
+@keyframes dock-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 1.5rem);
+  }
+}
+
+/* "email copied!" note: scribbly handwriting that pops up above the dock in
+   the page's text colour, so it reads on both the off-white and the red */
+.dock__note {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+  font-family: "Reenie Beanie", "Bradley Hand", cursive;
+  font-size: 2rem;
+  line-height: 1;
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  transform: translate(-50%, 1.5rem);
-  /* Exit: accelerate away */
+  transform: translate(-50%, 0.6rem) rotate(-4deg) scale(0.8);
   transition:
-    transform 0.4s cubic-bezier(0.4, 0, 1, 1),
-    opacity 0.35s ease-in;
+    opacity 0.2s ease,
+    transform 0.2s ease;
 }
 
-.toast.is-visible {
+.dock__note.is-shown {
   opacity: 1;
-  transform: translate(-50%, 0);
-  /* Enter: quick start, long soft landing */
+  transform: translate(-50%, 0) rotate(-4deg);
   transition:
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 0.45s ease-out;
+    opacity 0.15s ease,
+    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toast,
-  .toast.is-visible {
-    transform: translate(-50%, 0);
-    transition: opacity 0.25s ease;
+  .dock__note,
+  .dock__note.is-shown {
+    transform: translate(-50%, 0) rotate(-4deg);
+    transition: opacity 0.2s ease;
+  }
+}
+
+.dock__item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--red);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.2s ease,
+    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.dock__item svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: currentColor;
+}
+
+/* Email and resume are drawn as outlines */
+.dock__item svg.dock__line {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dock__item:hover,
+.dock__item:focus-visible {
+  background-color: rgba(255, 255, 255, 0.7);
+  transform: scale(1.12);
+}
+
+.dock__item:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+
+.dock__item:active {
+  transform: scale(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock {
+    animation: none;
+  }
+
+  .dock__item {
+    transition: background-color 0.2s ease;
+  }
+
+  .dock__item:hover,
+  .dock__item:focus-visible,
+  .dock__item:active {
+    transform: none;
+  }
+}
+
+/* ---------- Resume: modal on desktop, bottom sheet on phones ---------- */
+
+/* Stop the page scrolling behind the open resume */
+html:has(.resume[open]) {
+  overflow: hidden;
+}
+
+.resume {
+  width: min(54rem, 100% - 4rem);
+  max-width: none;
+  max-height: min(90vh, 62rem);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 1.25rem;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--red);
+  box-shadow: 0 1.5rem 4rem rgba(60, 10, 5, 0.35);
+  /* Closed-in-waiting state; .is-open (added by script.js) animates it in */
+  opacity: 0;
+  transform: translateY(1rem) scale(0.98);
+  transition:
+    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.25s ease;
+}
+
+/* Only lay out as a column while open, so the closed dialog stays hidden */
+.resume[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.resume.is-open {
+  opacity: 1;
+  transform: none;
+}
+
+.resume::backdrop {
+  background: rgba(40, 8, 5, 0.45);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.resume.is-open::backdrop {
+  opacity: 1;
+}
+
+.resume__bar {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 1rem 1.25rem 0;
+}
+
+/* Grab handle: phones only */
+.resume__handle {
+  display: none;
+}
+
+.resume__close {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.resume__close svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+
+.resume__close:hover,
+.resume__close:focus-visible {
+  background: var(--red);
+  color: var(--paper);
+}
+
+.resume__close:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 3px;
+}
+
+.resume__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem clamp(1.5rem, 5vw, 3.5rem) clamp(2rem, 5vw, 3.5rem);
+}
+
+/* The resume itself. Every entry is a two-column row: dates on the left,
+   company (or school) and description on the right. */
+.cv {
+  display: flex;
+  flex-direction: column;
+  gap: 3rem;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.cv p {
+  margin: 0;
+}
+
+.cv ul {
+  margin: 0;
+  padding-left: 1.1em;
+}
+
+.cv__heading {
+  margin: 0 0 1rem;
+  font-family: "Gloock", serif;
+  font-weight: 400;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.cv__job {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  column-gap: 2.5rem;
+}
+
+.cv__job + .cv__job {
+  margin-top: 1.5rem;
+}
+
+.cv__title {
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .resume,
+  .resume::backdrop {
+    transition: none;
   }
 }
 
 @media (max-width: 720px) {
   .page {
     padding: 0 1.5rem;
-    justify-content: center;
   }
 
   .headline {
     font-size: 11vw;
   }
 
-  .description {
-    margin-left: 0;
-    max-width: none;
+  /* Resume becomes a bottom sheet: full width, pinned to the bottom edge,
+     sliding up from below */
+  .resume {
+    width: 100%;
+    max-height: 90vh;
+    max-height: 90dvh;
+    margin: auto 0 0;
+    border-radius: 1.25rem 1.25rem 0 0;
+    opacity: 1;
+    transform: translateY(100%);
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* The whole bar is the drag area for pulling the sheet down */
+  .resume__bar {
+    position: relative;
+    padding-top: 1.5rem;
+    touch-action: none;
+  }
+
+  .resume__handle {
+    display: block;
+    position: absolute;
+    top: 0.6rem;
+    left: 50%;
+    width: 2.5rem;
+    height: 4px;
+    margin-left: -1.25rem;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.35;
+  }
+
+  /* Resume rows stack: company, then the text, then dates */
+  .cv__job {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cv__body {
+    display: contents;
+  }
+
+  .cv__title {
+    order: 1;
+  }
+
+  .cv__meta {
+    order: 4;
+    margin-top: 0.25rem;
+  }
+
+  .cv__body > :not(.cv__title) {
+    order: 3;
+  }
+}
+
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .resume {
+    transition: none;
   }
 }

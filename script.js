@@ -34,6 +34,11 @@
     back.className = "is-top";
 
     [front, back] = [back, front];
+
+    // Restart the pop animation, even if the last one is still running
+    avatar.classList.remove("is-popping");
+    void avatar.offsetWidth;
+    avatar.classList.add("is-popping");
   }
 
   // Mouse: change on hover. Touch: change on tap (a tap would also fire
@@ -46,142 +51,241 @@
     if (!isMouse(e)) nextImage();
   });
 
-  // Heart: on touch, a tap toggles the "hover" state and it stays on
+  // Icon button: heart -> star -> smiley -> heart. Each mouse hover moves to
+  // the next icon; on touch and keyboard, each tap or press does.
   const heart = document.querySelector(".headline__heart");
+  const icons = heart.querySelectorAll("svg");
+  let icon = 0;
+
+  function nextIcon() {
+    icons[icon].classList.remove("is-shown");
+    icon = (icon + 1) % icons.length;
+    icons[icon].classList.add("is-shown");
+  }
+
+  heart.addEventListener("pointerenter", (e) => {
+    if (isMouse(e)) nextIcon();
+  });
   heart.addEventListener("click", (e) => {
-    if (isMouse(e)) return;
-    const on = heart.classList.toggle("is-active");
-    heart.setAttribute("aria-pressed", String(on));
+    if (!isMouse(e)) nextIcon();
   });
 })();
 
-/* Magnetic dot grid */
+/* Reveal description paragraphs on scroll */
 (function () {
   "use strict";
 
-  const canvas = document.querySelector(".dots");
-  const ctx = canvas.getContext("2d");
-  const prefersReducedMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)"
-  ).matches;
+  // The two paragraphs each fade in as they scroll into view
+  const paragraphs = document.querySelectorAll(".description__text > *");
+  if (!paragraphs.length || !("IntersectionObserver" in window)) return;
 
-  const COLOR = "#ceb6b5";
-  const SPACING = 28;
-  const RADIUS = 1.4;
-  const REACH = 150; // how far the cursor's pull extends
-  const PULL = 9; // max px a dot travels toward the cursor
-  const EASE = 0.14;
+  document.documentElement.classList.add("js");
 
-  const pointer = { x: -9999, y: -9999 };
-  let dots = [];
-  let width = 0;
-  let height = 0;
-  let running = false;
-
-  function resize() {
-    const dpr = window.devicePixelRatio || 1;
-    width = window.innerWidth;
-    height = window.innerHeight;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    dots = [];
-    const cols = Math.ceil(width / SPACING) + 1;
-    const rows = Math.ceil(height / SPACING) + 1;
-    const offsetX = (width - (cols - 1) * SPACING) / 2;
-    const offsetY = (height - (rows - 1) * SPACING) / 2;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        dots.push({
-          x: offsetX + c * SPACING,
-          y: offsetY + r * SPACING,
-          dx: 0,
-          dy: 0,
-        });
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        entry.target.classList.toggle("is-visible", entry.isIntersecting);
       }
-    }
-    draw();
-  }
+    },
+    // Ignore the bottom strip of the viewport so text is well on screen first
+    { rootMargin: "0px 0px -15% 0px", threshold: 0.25 }
+  );
 
-  function draw() {
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = COLOR;
-    ctx.beginPath();
-    for (const d of dots) {
-      ctx.moveTo(d.x + d.dx + RADIUS, d.y + d.dy);
-      ctx.arc(d.x + d.dx, d.y + d.dy, RADIUS, 0, Math.PI * 2);
-    }
-    ctx.fill();
-  }
-
-  function step() {
-    let moving = false;
-    for (const d of dots) {
-      let tx = 0;
-      let ty = 0;
-      const vx = pointer.x - d.x;
-      const vy = pointer.y - d.y;
-      const dist = Math.hypot(vx, vy);
-      if (dist < REACH && dist > 0) {
-        const falloff = 1 - dist / REACH;
-        const pull = Math.min(PULL * falloff * falloff, dist);
-        tx = (vx / dist) * pull;
-        ty = (vy / dist) * pull;
-      }
-      d.dx += (tx - d.dx) * EASE;
-      d.dy += (ty - d.dy) * EASE;
-      if (Math.abs(tx - d.dx) > 0.01 || Math.abs(ty - d.dy) > 0.01) {
-        moving = true;
-      }
-    }
-    draw();
-    if (moving) {
-      requestAnimationFrame(step);
-    } else {
-      running = false;
-    }
-  }
-
-  function wake() {
-    if (!running) {
-      running = true;
-      requestAnimationFrame(step);
-    }
-  }
-
-  window.addEventListener("resize", resize);
-  resize();
-
-  if (!prefersReducedMotion) {
-    window.addEventListener("pointermove", (e) => {
-      pointer.x = e.clientX;
-      pointer.y = e.clientY;
-      wake();
-    });
-    document.documentElement.addEventListener("pointerleave", () => {
-      pointer.x = pointer.y = -9999;
-      wake();
-    });
-  }
+  paragraphs.forEach((p) => observer.observe(p));
 })();
 
-/* Copy email */
+/* Guide line: from just under the headline down to the about text */
 (function () {
   "use strict";
 
-  const button = document.getElementById("copy-email");
-  const toast = document.getElementById("toast");
-  let timer;
+  const page = document.querySelector(".page");
+  const headline = document.querySelector(".headline");
+  const firstParagraph = document.querySelector(".description p");
+  const guide = document.querySelector(".guide");
+  if (!page || !headline || !firstParagraph || !guide) return;
+  const path = guide.querySelector("path");
 
-  async function copyText(text) {
+  const WIDTH = 60; // matches .guide in styles.css
+  const MID = WIDTH / 2;
+  const GAP_BOTTOM = 32; // breathing room above the paragraph
+  const LOOP_END = 48; // the opening curl occupies the first 48px
+  const WAVE = 90; // rough height of each gentle bend after the curl
+
+  // Hand-drawn path of the given height: a small curl, then a wavering line
+  function buildPath(height) {
+    let d =
+      `M${MID} 0 C28 10 29 20 32 30 C36 46 50 52 50 40 ` +
+      `C50 28 30 32 27 ${LOOP_END}`;
+    const bends = Math.max(1, Math.round((height - LOOP_END) / WAVE));
+    const step = (height - LOOP_END) / bends;
+    for (let i = 1; i <= bends; i++) {
+      const side = i % 2 ? 1 : -1;
+      const y = LOOP_END + step * i;
+      const x = i === bends ? MID : MID + side * 3;
+      d += ` S${x + side * 4} ${(y - step * 0.45).toFixed(1)} ${x} ${y.toFixed(1)}`;
+    }
+    return d;
+  }
+
+  function layout() {
+    // Offsets ignore the scroll-reveal transform on the paragraph, and are
+    // measured from .page, which is also what the line is positioned against.
+    const pageTop = page.getBoundingClientRect().top;
+    const headlineBottom = headline.getBoundingClientRect().bottom - pageTop;
+    const gapTop = Math.max(24, Math.min(56, window.innerWidth * 0.04));
+    const top = headlineBottom + gapTop;
+    const height = firstParagraph.offsetTop - GAP_BOTTOM - top;
+
+    if (height < LOOP_END + 40) {
+      guide.style.display = "none";
+      return;
+    }
+    guide.style.display = "";
+    guide.style.top = `${top}px`;
+    guide.style.height = `${height}px`;
+    guide.setAttribute("viewBox", `0 0 ${WIDTH} ${height}`);
+    path.setAttribute("d", buildPath(height));
+  }
+
+  layout();
+  window.addEventListener("resize", layout);
+  // The headline reflows when the web font arrives
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+})();
+
+/* Invert the colour scheme once the about section reaches mid-screen */
+(function () {
+  "use strict";
+
+  const about = document.getElementById("about");
+  if (!about || !("IntersectionObserver" in window)) return;
+
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      document.documentElement.classList.toggle(
+        "is-inverted",
+        entry.isIntersecting
+      );
+    },
+    // Shrink the viewport to its horizontal centre line: the scheme flips
+    // the moment the section crosses the middle of the screen
+    { rootMargin: "-50% 0px -50% 0px" }
+  );
+
+  observer.observe(about);
+})();
+
+/* Resume: modal on desktop, bottom sheet on phones (layout is in styles.css) */
+(function () {
+  "use strict";
+
+  const dialog = document.getElementById("resume");
+  const opener = document.getElementById("open-resume");
+  if (!dialog || !opener || typeof dialog.showModal !== "function") return;
+
+  const bar = dialog.querySelector(".resume__bar");
+  const scroller = dialog.querySelector(".resume__scroll");
+  const isSheet = window.matchMedia("(max-width: 720px)");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let closing = false;
+
+  function open() {
+    closing = false;
+    dialog.showModal();
+    scroller.scrollTop = 0;
+    // Let the closed state render once so the transition to .is-open runs
+    void dialog.offsetWidth;
+    dialog.classList.add("is-open");
+  }
+
+  // Animate out, then actually close (which also returns focus to the opener)
+  function close() {
+    if (closing || !dialog.open) return;
+    closing = true;
+    dialog.style.transition = "";
+    dialog.style.transform = "";
+    dialog.classList.remove("is-open");
+
+    const finish = () => {
+      clearTimeout(fallback);
+      dialog.removeEventListener("transitionend", onEnd);
+      if (dialog.open) dialog.close();
+      closing = false;
+      // Safari doesn't focus buttons on click, so hand focus back explicitly
+      opener.focus({ preventScroll: true });
+    };
+    const onEnd = (e) => {
+      if (e.target === dialog && e.propertyName === "transform") finish();
+    };
+    dialog.addEventListener("transitionend", onEnd);
+    // Fallback in case the transition never fires (e.g. reduced motion)
+    const fallback = setTimeout(finish, reducedMotion.matches ? 0 : 600);
+  }
+
+  opener.addEventListener("click", open);
+  dialog.querySelector(".resume__close").addEventListener("click", close);
+
+  // Escape: run the exit animation instead of closing instantly
+  dialog.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    close();
+  });
+
+  // A click that lands on the dialog element itself is a click on the backdrop
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) close();
+  });
+
+  // Bottom sheet only: drag the top bar down to dismiss
+  let dragStart = null;
+  let dragBy = 0;
+
+  bar.addEventListener("pointerdown", (e) => {
+    if (!isSheet.matches || e.target.closest("button")) return;
+    dragStart = e.clientY;
+    dragBy = 0;
+    bar.setPointerCapture(e.pointerId);
+    dialog.style.transition = "none";
+  });
+
+  bar.addEventListener("pointermove", (e) => {
+    if (dragStart === null) return;
+    dragBy = Math.max(0, e.clientY - dragStart);
+    dialog.style.transform = `translateY(${dragBy}px)`;
+  });
+
+  function endDrag() {
+    if (dragStart === null) return;
+    dragStart = null;
+    dialog.style.transition = "";
+    if (dragBy > 110) {
+      close();
+    } else {
+      dialog.style.transform = "";
+    }
+  }
+
+  bar.addEventListener("pointerup", endDrag);
+  bar.addEventListener("pointercancel", endDrag);
+})();
+
+(() => {
+  // The email icon copies the address and pops a short note above the dock
+  const button = document.getElementById("copy-email");
+  const note = document.getElementById("dock-note");
+  if (!button || !note) return;
+
+  const email = button.dataset.email;
+  let hideTimer;
+
+  const copy = async () => {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(email);
       return true;
     } catch (err) {
-      // Clipboard API unavailable (e.g. insecure context): fall back to execCommand
+      // Older browsers, or no clipboard permission: copy from a hidden field
       const field = document.createElement("textarea");
-      field.value = text;
+      field.value = email;
       field.setAttribute("readonly", "");
       field.style.position = "fixed";
       field.style.opacity = "0";
@@ -190,19 +294,21 @@
       let ok = false;
       try {
         ok = document.execCommand("copy");
-      } catch (e) {}
+      } catch (e) {
+        ok = false;
+      }
       field.remove();
+      button.focus({ preventScroll: true });
       return ok;
     }
-  }
+  };
 
   button.addEventListener("click", async () => {
-    if (!(await copyText(button.dataset.email))) return;
-    toast.textContent = `copied "${button.dataset.email}"`;
-    toast.classList.add("is-visible");
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      toast.classList.remove("is-visible");
-    }, 2200);
+    const ok = await copy();
+    // If copying is impossible, show the address itself so it can be typed
+    note.textContent = ok ? "email copied!" : email;
+    note.classList.add("is-shown");
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => note.classList.remove("is-shown"), 1800);
   });
 })();
